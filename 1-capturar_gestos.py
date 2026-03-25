@@ -20,10 +20,20 @@ objetivo = 200   # número de muestras que quieres capturar
 while True:
 
     ret, frame = cap.read()
+    if not ret:
+        break
+
     frame = cv2.flip(frame, 1)
 
     rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
     result = hands.process(rgb)
+    puntos_detectados = None
+
+    cv2.putText(frame, "Presiona S para guardar", (10,40),
+                cv2.FONT_HERSHEY_SIMPLEX,1,(0,255,0),2)
+
+    cv2.putText(frame, f"Fotos: {contador}/{objetivo}", (10,80),
+                cv2.FONT_HERSHEY_SIMPLEX,1,(255,0,0),2)
 
     if result.multi_hand_landmarks:
 
@@ -36,20 +46,8 @@ while True:
                 puntos.append(lm.y)
                 puntos.append(lm.z)
 
-            # texto instrucciones
-            cv2.putText(frame, "Presiona S para guardar", (10,40),
-                        cv2.FONT_HERSHEY_SIMPLEX,1,(0,255,0),2)
-
-            # contador de muestras
-            cv2.putText(frame, f"Fotos: {contador}/{objetivo}", (10,80),
-                        cv2.FONT_HERSHEY_SIMPLEX,1,(255,0,0),2)
-
-            key = cv2.waitKey(1)
-
-            if key == ord("s"):
-                writer.writerow(puntos + [gesto])
-                contador += 1
-                print(f"Guardadas: {contador}")
+            if puntos_detectados is None:
+                puntos_detectados = puntos
 
             # dibujar mano
             mp_drawing.draw_landmarks(
@@ -60,12 +58,23 @@ while True:
 
     cv2.imshow("Captura de gestos", frame)
 
+    key = cv2.waitKey(1) & 0xFF
+
+    if key in (ord("s"), ord("S")):
+        if puntos_detectados is not None:
+            writer.writerow(puntos_detectados + [gesto])
+            archivo.flush()
+            contador += 1
+            print(f"Guardadas: {contador}")
+        else:
+            print("No se detecta mano. Acércala a la cámara e intenta de nuevo.")
+
     # parar automáticamente al llegar al objetivo
     if contador >= objetivo:
         print("Dataset completo")
         break
 
-    if cv2.waitKey(1) == 27:
+    if key == 27:
         break
 
 cap.release()
